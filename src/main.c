@@ -34,13 +34,13 @@ extern const char PAGE[];
 #define PORT_TRIES 30
 #define OLD_PORT 7790                 /* earlier PlayHours builds */
 #define DATA_DIR "/data/playhours"  /* everything the payload writes lives here */
-#define PORTFILE DATA_DIR "/port"
+#define PORTFILE DATA_DIR "/port.txt"
 #define TILE_ID "PLHR02729"           /* home screen shortcut */
 #define TILE_DIR "/user/app/" TILE_ID
-#define TILE_MARK DATA_DIR "/tile"
-/* the notification service cannot read /data; bump the name if the icon changes */
+#define TILE_MARK DATA_DIR "/shortcut.json"
+/* the same folder as DATA_DIR, by the path the notification service can read */
 #define ICON_DIR "/user/data/playhours"
-#define ICON_PATH ICON_DIR "/icon_v1.png"
+#define ICON_PATH ICON_DIR "/icon.png"
 #define DB "/system_data/priv/mms/app.db"
 #define NAME "playhours.elf"
 #define MARK DATA_DIR "/busy"  /* exists while the clock is shifted */
@@ -74,6 +74,13 @@ static int job_close, job_manual, job_self;
 static char logbuf[32768];
 static size_t loglen;
 #define LOGFILE DATA_DIR "/playhours.log"
+#define KLOGFILE DATA_DIR "/klog.log"   /* kernel log and PlayHours lines, merged, for each run */
+static volatile int capturing;
+
+static void append(const char* path, const char* p, size_t n) {
+  int f = open(path, O_WRONLY | O_CREAT | O_APPEND, 0666);
+  if (f >= 0) { if (write(f, p, n) < 0) {} close(f); }
+}
 
 /* Stamped with the monotonic clock, which the shift does not move. */
 static void logline(const char* fmt, ...) {
@@ -95,8 +102,67 @@ static void logline(const char* fmt, ...) {
   memcpy(logbuf + loglen, line, len);
   logbuf[loglen += len] = 0;
   pthread_mutex_unlock(&lock);
-  int f = open(LOGFILE, O_WRONLY | O_CREAT | O_APPEND, 0666);
-  if (f >= 0) { if (write(f, line, len) < 0) {} close(f); }
+  append(LOGFILE, line, len);
+  if (capturing) append(KLOGFILE, line, len);
+}
+
+/* Copies /dev/klog while a run is going. Only one reader can hold it at a time. */
+static void* read_klog(void* arg) {
+  char buf[4096], stamp[32];
+  int fd = open("/dev/klog", O_RDONLY | O_NONBLOCK), start = 1;
+  (void)arg;
+  if (fd < 0) { logline("kernel log not captured (error %d); close any klog viewer", errno); return NULL; }
+  for (;;) {
+    int last = !capturing;
+    ssize_t n = read(fd, buf, sizeof buf);
+    if (n > 0) {
+      struct timespec m;
+      clock_gettime(CLOCK_MONOTONIC, &m);
+      int sl = snprintf(stamp, sizeof stamp, "[%8lld.%03ld] klog: ", (long long)m.tv_sec, m.tv_nsec / 1000000);
+      for (char *p = buf, *end = buf + n; p < end;) {
+        char* nl = memchr(p, '\n', end - p);
+        size_t part = (nl ? nl + 1 : end) - p;
+        if (start) append(KLOGFILE, stamp, sl);
+        append(KLOGFILE, p, part);
+        start = nl != NULL;
+        p += part;
+      }
+      if (!last) continue;
+    }
+    if (last) break;
+    usleep(100000);
+  }
+  close(fd);
+  return NULL;
+}
+
+typedef struct { pid_t pid; char name[24]; } proc;
+
+static int list_procs(proc* out, int max) {
+  int mib[3] = { CTL_KERN, KERN_PROC, KERN_PROC_PROC }, count = 0;
+  size_t size = 0;
+  if (sysctl(mib, 3, NULL, &size, NULL, 0) || !size) return 0;
+  size += size / 8;
+  char* buf = malloc(size);
+  if (buf && !sysctl(mib, 3, buf, &size, NULL, 0)) {
+    for (char* p = buf; p + sizeof(int) <= buf + size && count < max;) {
+      struct kinfo_proc* ki = (struct kinfo_proc*)p;
+      if (ki->ki_structsize <= 0) break;
+      p += ki->ki_structsize;
+      out[count].pid = ki->ki_pid;
+      snprintf(out[count++].name, sizeof out->name, "%s", ki->ki_comm);
+    }
+  }
+  free(buf);
+  return count;
+}
+
+/* Logs what is in a but not in b: a crashed or restarted system process shows up here. */
+static void log_missing(const char* what, const proc* a, int na, const proc* b, int nb) {
+  for (int i = 0, j; i < na; i++) {
+    for (j = 0; j < nb && b[j].pid != a[i].pid; j++) {}
+    if (j == nb) logline("process %s during run: %s (pid %d)", what, a[i].name, a[i].pid);
+  }
 }
 
 static void log_clocks(const char* when) {
@@ -294,7 +360,15 @@ static void recover(void) {
   notify(status);
 }
 
-static void* job(void* arg) {
+/* Pid of a system process, 0 while it is not running. */
+static pid_t pid_of(const char* name) {
+  static proc list[512];
+  for (int i = 0, n = list_procs(list, 512); i < n; i++)
+    if (!strcmp(list[i].name, name)) return list[i].pid;
+  return 0;
+}
+
+static void* run(void* arg) {
   char msg[256];
   launch_ctx ctx = {0};
   char* argv[] = { NULL };
@@ -333,6 +407,9 @@ static void* job(void* arg) {
     fclose(mark);
   }
   log_clocks("before");
+  pid_t jscd = pid_of("SceJSCd"), now_pid = 0;
+  struct timespec start, m;
+  clock_gettime(CLOCK_MONOTONIC, &start);
   if (!set_clock(&past)) { say("System time could not be changed"); goto done; }
   for (i = 0; i < job_wait; i++) sleep(1);
   log_clocks("shifted");
@@ -364,6 +441,20 @@ static void* job(void* arg) {
   for (i = 0; i < 3 && !restore_clock(); i++) sleep(1);
   if (shifted) { say("System time was not restored. Set the date and time in Settings before closing the game."); goto out; }
   log_clocks("restored");
+  /* The clock change freezes SceJSCd; the system kills it about 31 s later (CE-108262-9)
+     and starts a new one. Close the game only after that. */
+  say("Waiting for the system error (CE-108262-9). Do not close the game.");
+  for (;;) {
+    now_pid = pid_of("SceJSCd");
+    clock_gettime(CLOCK_MONOTONIC, &m);
+    if ((now_pid && now_pid != jscd) || m.tv_sec - start.tv_sec >= 50) break;
+    if (sceSystemServiceGetAppIdOfRunningBigApp() != app) break;
+    sleep(1);
+  }
+  if (now_pid && now_pid != jscd) {
+    logline("SceJSCd restarted %lld s after the clock change", (long long)(m.tv_sec - start.tv_sec));
+    sleep(5);
+  } else logline("SceJSCd did not restart");
   if (job_manual != 1) {
     say("Waiting before closing the game");
     for (i = 0; i < job_delay && sceSystemServiceGetAppIdOfRunningBigApp() == app; i++) sleep(1);
@@ -402,6 +493,36 @@ done:
   if (!restore_clock()) say("System time was not restored. Set the date and time in Settings.");
 out:
   notify(status);
+  return NULL;
+}
+
+/* One run, wrapped in the diagnostics for it. */
+static void* job(void* arg) {
+  static proc before[512], after[512];
+  static int runs;
+  struct stat st;
+  struct timespec m;
+  pthread_t reader;
+  uint32_t fw = 0;
+  size_t len = sizeof fw;
+
+  if (!stat(KLOGFILE, &st) && st.st_size > 4 * 1024 * 1024) rename(KLOGFILE, KLOGFILE ".old");
+  capturing = 1;
+  int reading = !pthread_create(&reader, NULL, read_klog, NULL);
+  sysctlbyname("kern.sdk_version", &fw, &len, NULL, 0);
+  clock_gettime(CLOCK_MONOTONIC, &m);
+  logline("system: firmware %x.%02x, up %lld s, run %d since PlayHours started, built " __DATE__ " " __TIME__,
+          fw >> 24, (fw >> 16) & 0xff, (long long)m.tv_sec, ++runs);
+  int nb = list_procs(before, 512);
+
+  run(arg);
+
+  sleep(3);  /* catch errors that show up just after */
+  int na = list_procs(after, 512);
+  log_missing("ended", before, nb, after, na);
+  log_missing("started", after, na, before, nb);
+  capturing = 0;
+  if (reading) pthread_join(reader, NULL);
   busy = 0;
   return NULL;
 }
@@ -570,6 +691,21 @@ static int handle(int fd) {
     snprintf(s, sizeof s, "%d|%d|%s", busy, stage, status);
     pthread_mutex_unlock(&lock);
     reply(fd, "text/plain", s);
+  } else if (!strncmp(req, "GET /report ", 12)) {
+    static const char head[] = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
+      "Content-Disposition: attachment; filename=playhours-report.txt\r\nConnection: close\r\n\r\n";
+    static const char* const files[] = { LOGFILE, KLOGFILE ".old", KLOGFILE };
+    char part[4096];
+    send_all(fd, head, sizeof head - 1);
+    for (int i = 0; i < 3; i++) {
+      int f = open(files[i], O_RDONLY);
+      if (f < 0) continue;
+      send_all(fd, "\n===== ", 7);
+      send_all(fd, files[i], strlen(files[i]));
+      send_all(fd, " =====\n", 7);
+      for (ssize_t n; (n = read(f, part, sizeof part)) > 0;) send_all(fd, part, n);
+      close(f);
+    }
   } else if (!strncmp(req, "GET /log ", 9)) {
     static char copy[sizeof logbuf];
     pthread_mutex_lock(&lock);
@@ -778,7 +914,7 @@ static time_t monotonic(void) {
   return m.tv_sec;
 }
 
-/* Moves a file that older builds left in /data; the newer copy wins. */
+/* Moves a file an older build left under another name; an existing file wins. */
 static void adopt(const char* old, const char* path) {
   struct stat st;
   if (stat(old, &st)) return;
@@ -804,6 +940,7 @@ int main(void) {
   signal(SIGHUP, on_fatal);
   signal(SIGTERM, on_fatal);
   mkdir(DATA_DIR, 0755);
+  adopt(DATA_DIR "/port", PORTFILE);
   adopt("/data/playhours.port", PORTFILE);
   if (!stat(LOGFILE, &st) && st.st_size > 262144) rename(LOGFILE, LOGFILE ".old");
   mkdir(ICON_DIR, 0755);
@@ -814,7 +951,9 @@ int main(void) {
   }
   adopt("/data/playhours.log", LOGFILE);
   adopt("/data/playhours.log.old", LOGFILE ".old");
+  adopt(DATA_DIR "/tile", TILE_MARK);
   adopt("/data/playhours.tile", TILE_MARK);
+  unlink(ICON_DIR "/icon_v1.png");
   adopt("/data/playhours.busy", MARK);
   sceUserServiceInitialize(0);
   sceLncUtilInitialize();

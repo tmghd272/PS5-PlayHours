@@ -63,7 +63,7 @@ summary{cursor:pointer;color:var(--mut)}pre{height:200px;overflow:auto;margin:10
 
 <dialog id=prog><div class=head><h2 id=ptitle>Activity</h2></div><div class=body><div id=s>Ready</div><div id=steps><i></i><i></i><i></i><i></i><i></i></div>
 <p id=note class=hint>A system software error (CE-108262-9) may appear while the clock changes. This is expected. Select OK on the console.</p><details id=det><summary>Log</summary><pre id=log></pre></details></div>
-<div class=foot><button id=copy style="margin-right:auto">Copy log</button><button id=hide class=primary>Close</button></div></dialog>
+<div class=foot><button id=copy>Copy log</button><button id=report style="margin-right:auto">Download report</button><button id=hide class=primary>Close</button></div></dialog>
 <script>
 const show=d=>{d.showModal();document.activeElement&&document.activeElement.blur()},$=i=>document.getElementById(i),E=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 let list=[],pick,job,wasBusy=false,fail="";
@@ -103,7 +103,7 @@ $("go").onclick=async()=>{const s=secs();if(!s){$("err").textContent="Enter a du
 $("add").close();job="id="+pick.id+"&secs="+s+"&hold="+$("hold").value+"&user="+$("user").value+"&manual="+$("mode").value+"&self="+$("start").value;
 let r="0";try{r=await(await fetch("/running")).text()}catch(e){}if(r=="1")show($("warn"));else run(0)};
 $("back").onclick=()=>$("warn").close();$("yes").onclick=()=>{$("warn").close();run(1)};
-$("det").ontoggle=()=>{$("log").scrollTop=$("log").scrollHeight};$("activity").onclick=progress;$("hide").onclick=()=>$("prog").close();$("prog").onclose=()=>fail="";
+$("det").ontoggle=()=>{$("log").scrollTop=$("log").scrollHeight};$("report").onclick=()=>location.href="/report";$("activity").onclick=progress;$("hide").onclick=()=>$("prog").close();$("prog").onclose=()=>fail="";
 $("copy").onclick=()=>{$("det").open=true;const r=document.createRange();r.selectNodeContents($("log"));const n=getSelection();n.removeAllRanges();n.addRange(r);document.execCommand("copy");n.removeAllRanges();$("copy").textContent="Copied";setTimeout(()=>$("copy").textContent="Copy log",2000)};
 $("quit").onclick=async()=>{$("set").close();try{view(false,0,await(await fetch("/quit",{method:"POST"})).text())}catch(e){}progress()};
 $("reset").onclick=()=>{for(const k of["hold","mode","start","delay","wait"]){const e=$(k);e.selectedIndex=Math.max(0,[...e.options].findIndex(o=>o.defaultSelected));put(key(k),e.value)}};

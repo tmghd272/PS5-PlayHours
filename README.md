@@ -75,7 +75,7 @@ PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk ./build.sh
 * Sending a new payload replaces the running one, unless a session is in progress.
 * If the clock is wrong, open **Settings** and use **Sync from internet** or **Sync with this device**.
 * A system error (CE-108262-9) can appear when the clock changes. Select **OK**.
-* Log file: `/data/playhours/playhours.log`.
+* Logs are in `/data/playhours/`. **Activity** > **Download report** saves them as one file, including the kernel log captured during each run. Close any klog viewer first.
 
 ---
 
