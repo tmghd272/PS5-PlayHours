@@ -290,7 +290,7 @@ static void recover(void) {
     say("The last run was interrupted. Sync the time in PlayHours Settings.");
     unlink(MARK);
   }
-  banner(status, "PlayHours");
+  notify(status);
 }
 
 static void* job(void* arg) {
@@ -400,7 +400,7 @@ static void* job(void* arg) {
 done:
   if (!restore_clock()) say("System time was not restored. Set the date and time in Settings.");
 out:
-  banner(status, "PlayHours");
+  notify(status);
   busy = 0;
   return NULL;
 }
@@ -836,7 +836,7 @@ int main(void) {
       ip = now_ip;
       seen = now;
       if ((s = listen_on(&a)) < 0) { sleep(1); continue; }
-      if (woke && ip && now - told > 10) {
+      if (woke && ip && !busy && now - told > 10) {
         told = now;
         where(line, sizeof line, ip, port);
         banner("PlayHours is ready", line);
