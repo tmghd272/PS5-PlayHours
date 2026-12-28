@@ -1,0 +1,115 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>PlayHours by TMGHD272</title><link rel=icon href=/icon.png><style>
+:root{--bg:#0f1115;--panel:#171a21;--field:#0f1115;--line:#282d38;--text:#e8eaef;--mut:#8b93a3;--acc:#3b76f6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+header{position:sticky;top:0;z-index:2;background:var(--panel);border-bottom:1px solid var(--line)}
+.wrap{max-width:1280px;margin:0 auto;padding:0 24px}.bar{display:flex;align-items:center;gap:12px;height:60px}
+h1{font-size:17px;font-weight:600;margin:0 auto 0 0}h2{font-size:16px;font-weight:600;margin:0}
+input,select,button{font:inherit;color:inherit;height:36px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--field)}
+button{cursor:pointer;background:var(--panel)}button:hover{border-color:#465066}:focus{outline:none}:focus-visible{border-color:#7b869c}
+select{-webkit-appearance:none;appearance:none;padding-right:34px;background:var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%238b93a3' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 12px center}
+input[type=number]{-webkit-appearance:none;appearance:textfield;-moz-appearance:textfield}input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.card:focus-visible{border-color:#aab3c5}
+.primary,.primary:hover{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.tools{display:flex;gap:10px;flex-wrap:wrap;padding-top:20px}#find{flex:1;min-width:180px}
+#sum{color:var(--mut);padding:14px 0 12px}
+#lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:16px;padding-bottom:40px}
+.card{display:flex;flex-direction:column;align-items:stretch;height:auto;padding:0;overflow:hidden;text-align:left;border-radius:8px}
+.art{aspect-ratio:1;background:#20242d}.art img{display:block;width:100%;height:100%;object-fit:cover}
+.meta{padding:10px 12px}.name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.line{display:flex;justify-content:space-between;color:var(--mut);font-size:12.5px;margin-top:2px}
+.pend{color:#e0a94a;font-size:12px}.hint{color:var(--mut);font-size:12.5px}#none{color:var(--mut);text-align:center;padding:40px}
+dialog{width:min(440px,94vw);padding:0;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+dialog::backdrop{background:#000b}[hidden]{display:none!important}
+dialog[open]{display:flex;flex-direction:column;max-height:calc(100vh - 24px);overflow:hidden}.head,.foot{flex:none}.foot{flex-wrap:wrap;padding:14px 16px}.foot button{padding:0 10px}
+dialog>.body{overflow:auto;min-height:0}.game>div:last-child{min-width:0}.game .name{white-space:normal;overflow-wrap:anywhere}
+.head,.body,.foot{padding:16px 20px}.head{border-bottom:1px solid var(--line)}
+.foot{display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--line)}
+.game{display:flex;gap:14px;align-items:center;margin-bottom:18px}.game .art{width:64px;border-radius:6px;overflow:hidden;flex:none}
+label,.cap{display:block;color:var(--mut);font-size:12.5px;margin:0 0 4px}.field{margin-bottom:14px}.field>select,.field>input{width:100%}
+.pair{display:flex;gap:10px}.pair>div{flex:1;min-width:0}.pair input{width:100%}
+.quick{display:flex;gap:6px;margin-bottom:16px}.quick button{flex:1;padding:0}
+.sumbox{display:flex;justify-content:space-between;background:var(--field);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.sumbox span{color:var(--mut)}.err{color:#f07a7a;min-height:20px;margin-top:8px}
+#steps{display:flex;gap:4px;margin:14px 0}#steps i{flex:1;height:4px;border-radius:2px;background:var(--line)}#steps i.on{background:var(--acc)}
+summary{cursor:pointer;color:var(--mut)}pre{height:200px;overflow:auto;margin:10px 0 0;padding:10px;background:var(--field);border:1px solid var(--line);border-radius:6px;font-size:11px;white-space:pre-wrap}
+@media(max-width:560px){.wrap{padding:0 14px}#user,#sort{flex:1}}
+</style>
+<header><div class="wrap bar"><h1>PlayHours</h1><button id=activity>Activity</button><button id=gear>Settings</button></div></header>
+<main class=wrap><div class=tools><input id=find type=search placeholder="Search library" aria-label="Search library">
+<select id=user aria-label="User"></select><select id=sort aria-label="Sort by"><option value=time>Most played</option><option value=name>Name</option></select></div>
+<div id=sum></div><div id=lib></div><div id=none hidden>No games found.</div></main>
+
+<dialog id=add><div class=head><h2>Add play time</h2></div><div class=body>
+<div class=game><div class=art><img id=art alt=""></div><div><div class=name id=title></div><div class=line id=now></div></div></div>
+<div class=field><label for=fmt>Format</label><select id=fmt><option value=h>Hours</option><option value=hm>Hours and minutes</option><option value=m>Minutes</option></select></div>
+<div class="field pair"><div id=boxh><label for=hh>Hours</label><input id=hh type=number min=0 max=1000 step=any></div>
+<div id=boxm><label for=mm>Minutes</label><input id=mm type=number min=0 step=1></div></div>
+<div class=quick id=quick></div><div class=sumbox><span>New total</span><b id=new></b></div><div class=err id=err></div></div>
+<div class=foot><button id=no>Cancel</button><button id=go class=primary>Add time</button></div></dialog>
+
+<dialog id=warn><div class=head><h2>A game is running</h2></div><div class=body>The running game will be closed. Unsaved progress may be lost.</div>
+<div class=foot><button id=back>Cancel</button><button id=yes class=primary>Close and continue</button></div></dialog>
+
+<dialog id=set><div class=head><h2>Settings</h2></div><div class=body>
+<div class=field><label for=start>Game launch</label><select id=start><option value=0>Automatic</option><option value=2>Automatic (launcher service)</option><option value=1>Manual</option></select></div>
+<div class=field><label for=wait>Delay before launch</label><select id=wait><option value=2 selected>2 seconds</option><option value=10>10 seconds</option><option value=30>30 seconds</option></select></div>
+<div class=field><label for=mode>Game close</label><select id=mode><option value=0>Automatic</option><option value=2>Automatic (force close)</option><option value=1>Manual</option></select></div>
+<div class=field><label for=delay>Delay before closing</label><select id=delay><option value=5>5 seconds</option><option value=15 selected>15 seconds</option><option value=30>30 seconds</option><option value=60>60 seconds</option><option value=120>2 minutes</option></select></div>
+<div class=field><label for=hold>Session length</label><select id=hold><option value=5>5 seconds</option><option value=10>10 seconds</option><option value=15 selected>15 seconds</option><option value=30>30 seconds</option></select></div>
+<div class=field><div class=cap>Console time</div><div class=hint id=drift></div><button id=ntp style="width:100%;margin-top:6px">Sync from internet</button><button id=sync style="width:100%;margin-top:6px">Sync with this device</button></div></div>
+<div class=foot><button id=quit style="margin-right:auto">Stop PlayHours</button><button id=reset>Reset defaults</button><button id=ok class=primary>Done</button></div></dialog>
+
+<dialog id=prog><div class=head><h2 id=ptitle>Activity</h2></div><div class=body><div id=s>Ready</div><div id=steps><i></i><i></i><i></i><i></i><i></i></div>
+<p id=note class=hint>A system software error (CE-108262-9) may appear while the clock changes. This is expected. Select OK on the console.</p><details id=det><summary>Log</summary><pre id=log></pre></details></div>
+<div class=foot><button id=copy style="margin-right:auto">Copy log</button><button id=hide class=primary>Close</button></div></dialog>
+<script>
+const show=d=>{d.showModal();document.activeElement&&document.activeElement.blur()},$=i=>document.getElementById(i),E=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+let list=[],pick,job,wasBusy=false,fail="";
+const get=k=>{try{return localStorage.getItem(k)}catch(e){}},put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const dur=s=>{const m=Math.round(s/60);return Math.floor(m/60).toLocaleString("en-US")+"h "+m%60+"m"};
+const img=(i,id)=>{i.style.visibility="";i.onerror=()=>i.style.visibility="hidden";i.src="/icon?id="+id};
+function draw(){const q=$("find").value.toLowerCase(),t=x=>x.secs+x.pending,v=list.filter(x=>x.name.toLowerCase().includes(q))
+.sort((a,b)=>($("sort").value=="time"&&t(b)-t(a))||a.name.localeCompare(b.name));
+$("lib").replaceChildren(...v.map(x=>{const c=E("button","card"),art=E("div","art"),i=E("img"),m=E("div","meta"),l=E("div","line");
+i.alt="";i.loading="lazy";img(i,x.id);art.append(i);l.append(E("span","",dur(x.secs)),E("span","",x.id.startsWith("PPSA")?"PS5":"PS4"));
+m.append(E("div","name",x.name),l);if(x.pending)m.append(E("div","pend",dur(x.pending)+" pending"));c.append(art,m);c.onclick=()=>open_(x);return c}));
+$("none").hidden=v.length>0;$("sum").textContent=list.length+(list.length==1?" game · ":" games · ")+dur(list.reduce((n,x)=>n+t(x),0))+" total"}
+function secs(){const f=$("fmt").value,h=f=="m"?0:+$("hh").value,m=f=="h"?0:+$("mm").value;
+if(h<0||m<0||(f=="hm"&&(m>59||!Number.isInteger(h))))return 0;const s=Math.round(h*3600+m*60);return s>=60&&s<=3600000?s:0}
+function total(){const s=secs(),t=pick.secs+pick.pending;$("new").textContent=dur(t+s);$("err").textContent=""}
+function fill(s){const f=$("fmt").value,m=Math.round(s/60);$("hh").value=f=="hm"?Math.floor(m/60):+(s/3600).toFixed(2);$("mm").value=f=="hm"?m%60:m;total()}
+function fields(){const f=$("fmt").value;$("boxh").hidden=f=="m";$("boxm").hidden=f=="h";$("hh").step=f=="hm"?1:"any"}
+function open_(x){pick=x;$("title").textContent=x.name;$("now").textContent="Current total: "+dur(x.secs+x.pending);img($("art"),x.id);fields();fill(3600);show($("add"))}
+for(const n of[1,10,50,100,200]){const b=E("button","",n+" h");b.onclick=()=>fill(n*3600);$("quick").append(b)}
+let shown=3600;$("fmt").onfocus=()=>shown=secs()||3600;$("fmt").onchange=()=>{put("ph3_fmt",$("fmt").value);fields();fill(shown);shown=secs()||shown};
+async function load(){try{list=await(await fetch("/games?user="+$("user").value)).json();draw()}catch(e){}}
+async function users(){try{const u=await(await fetch("/users")).json();u.sort((a,b)=>b.secs-a.secs);
+$("user").replaceChildren(...u.map(x=>new Option(x.name+(x.active?" (active)":""),x.id)));
+const a=u.find(x=>x.active&&x.secs>0)||u[0];if(a)$("user").value=a.id}catch(e){}load()}
+async function logs(){try{const t=await(await fetch("/log")).text(),e=$("log");if(e.textContent!=t){e.textContent=t;e.scrollTop=e.scrollHeight}}catch(x){}}
+function progress(){if(!$("prog").open)show($("prog"));logs()}
+function view(busy,step,text){$("s").textContent=text;$("ptitle").textContent=busy?"Adding play time":"Activity";$("steps").hidden=!busy;$("note").hidden=!busy;
+[...$("steps").children].forEach((e,i)=>e.className=i<step?"on":"")}
+async function poll(){try{const[b,n,...t]=(await(await fetch("/status")).text()).split("|"),busy=b=="1";view(busy,+n,!busy&&fail||t.join("|"));
+if(busy&&!wasBusy)progress();if(!busy&&wasBusy)load();wasBusy=busy;if($("prog").open)logs()}catch(e){view(false,0,"Not connected to the console")}setTimeout(poll,1000)}
+async function run(close){try{const r=await(await fetch("/run?"+job+"&close="+close+"&delay="+$("delay").value+"&wait="+$("wait").value,{method:"POST"})).text();
+fail="";if(r=="Starting"){wasBusy=true;view(true,1,"Starting");progress()}else{fail=r;view(false,0,r);progress()}}catch(e){view(false,0,"Not connected to the console");progress()}}
+const key=k=>(k=="sort"||k=="fmt"?"ph3_":"ph5_")+k;for(const k of["sort","hold","mode","start","fmt","delay","wait"]){const v=get(key(k));if(v)$(k).value=v;if(k!="fmt")$(k).onchange=()=>{put(key(k),$(k).value);draw()}}
+$("find").oninput=draw;$("user").onchange=load;$("hh").oninput=$("mm").oninput=total;
+$("gear").onclick=()=>show($("set"));$("ok").onclick=()=>$("set").close();$("no").onclick=()=>$("add").close();
+$("go").onclick=async()=>{const s=secs();if(!s){$("err").textContent="Enter a duration between 1 minute and 1,000 hours.";return}
+$("add").close();job="id="+pick.id+"&secs="+s+"&hold="+$("hold").value+"&user="+$("user").value+"&manual="+$("mode").value+"&self="+$("start").value;
+let r="0";try{r=await(await fetch("/running")).text()}catch(e){}if(r=="1")show($("warn"));else run(0)};
+$("back").onclick=()=>$("warn").close();$("yes").onclick=()=>{$("warn").close();run(1)};
+$("activity").onclick=progress;$("hide").onclick=()=>$("prog").close();$("prog").onclose=()=>fail="";
+$("copy").onclick=()=>{$("det").open=true;const r=document.createRange();r.selectNodeContents($("log"));const n=getSelection();n.removeAllRanges();n.addRange(r);document.execCommand("copy");$("copy").textContent="Copied";setTimeout(()=>$("copy").textContent="Copy log",2000)};
+$("quit").onclick=async()=>{$("set").close();try{view(false,0,await(await fetch("/quit",{method:"POST"})).text())}catch(e){}progress()};
+$("reset").onclick=()=>{for(const k of["hold","mode","start","delay","wait"]){const e=$(k);e.selectedIndex=Math.max(0,[...e.options].findIndex(o=>o.defaultSelected));put(key(k),e.value)}};
+async function drift(){try{const d=+(await(await fetch("/time")).text())-Math.floor(Date.now()/1000),a=Math.abs(d);
+$("drift").textContent=a<60?"Matches this device":dur(a)+(d<0?" behind":" ahead of")+" this device"}catch(e){$("drift").textContent="Not connected to the console"}}
+$("sync").onclick=async()=>{try{const r=await(await fetch("/sync?ts="+Math.round(Date.now()/1000),{method:"POST"})).text();await drift();if(r!="ok")$("drift").textContent=r}catch(e){$("drift").textContent="Not connected to the console"}};
+$("ntp").onclick=async()=>{$("drift").textContent="Contacting time server...";try{const r=await(await fetch("/ntp",{method:"POST"})).text();await drift();if(r!="ok")$("drift").textContent=r}catch(e){$("drift").textContent="Not connected to the console"}};
+$("gear").addEventListener("click",drift);
+users();poll();
+</script>
