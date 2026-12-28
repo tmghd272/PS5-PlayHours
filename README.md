@@ -40,6 +40,7 @@ $c=New-Object Net.Sockets.TcpClient("0.0.0.0",9021); $s=$c.GetStream(); $s.Write
 * Open `http://0.0.0.0:2729/` (your PS5 IP), or the **PlayHours** shortcut on the home screen.
 * Select the user that is signed in on the console, pick a game and enter the time to add.
 * When it finishes, start the game again to apply the time.
+* Before another run, sign out and back in, then relaunch the game so the pending time applies.
 
 | Setting | Default |
 | --- | --- |
@@ -74,7 +75,7 @@ PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk ./build.sh
 * Sending a new payload replaces the running one, unless a session is in progress.
 * If the clock is wrong, open **Settings** and use **Sync from internet** or **Sync with this device**.
 * A system error (CE-108262-9) can appear when the clock changes. Select **OK**.
-* Log file: `/data/playhours.log`.
+* Log file: `/data/playhours/playhours.log`.
 
 ---
 

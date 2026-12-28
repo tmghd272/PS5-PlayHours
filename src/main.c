@@ -33,16 +33,17 @@ extern const char PAGE[];
 #define PORT 2729
 #define PORT_TRIES 30
 #define OLD_PORT 7790                 /* earlier PlayHours builds */
-#define PORTFILE "/data/playhours.port"
+#define DATA_DIR "/data/playhours"  /* everything the payload writes lives here */
+#define PORTFILE DATA_DIR "/port"
 #define TILE_ID "PLHR02729"           /* home screen shortcut */
 #define TILE_DIR "/user/app/" TILE_ID
-#define TILE_MARK "/data/playhours.tile"
+#define TILE_MARK DATA_DIR "/tile"
 /* the notification service cannot read /data; bump the name if the icon changes */
 #define ICON_DIR "/user/data/playhours"
 #define ICON_PATH ICON_DIR "/icon_v1.png"
 #define DB "/system_data/priv/mms/app.db"
 #define NAME "playhours.elf"
-#define MARK "/data/playhours.busy"  /* exists while the clock is shifted */
+#define MARK DATA_DIR "/busy"  /* exists while the clock is shifted */
 
 typedef struct { uint32_t size, user_id, app_opt; uint64_t crash_report; uint32_t flag; } launch_ctx;
 typedef struct { char pad[45]; char msg[3075]; } notify_req;
@@ -72,7 +73,7 @@ static long job_delay, job_wait;
 static int job_close, job_manual, job_self;
 static char logbuf[32768];
 static size_t loglen;
-#define LOGFILE "/data/playhours.log"
+#define LOGFILE DATA_DIR "/playhours.log"
 
 /* Stamped with the monotonic clock, which the shift does not move. */
 static void logline(const char* fmt, ...) {
@@ -777,6 +778,14 @@ static time_t monotonic(void) {
   return m.tv_sec;
 }
 
+/* Moves a file that older builds left in /data; the newer copy wins. */
+static void adopt(const char* old, const char* path) {
+  struct stat st;
+  if (stat(old, &st)) return;
+  if (stat(path, &st)) rename(old, path);
+  else unlink(old);
+}
+
 int main(void) {
   struct sockaddr_in a = {0};
   struct stat st;
@@ -794,6 +803,8 @@ int main(void) {
   signal(SIGINT, on_fatal);
   signal(SIGHUP, on_fatal);
   signal(SIGTERM, on_fatal);
+  mkdir(DATA_DIR, 0755);
+  adopt("/data/playhours.port", PORTFILE);
   if (!stat(LOGFILE, &st) && st.st_size > 262144) rename(LOGFILE, LOGFILE ".old");
   mkdir(ICON_DIR, 0755);
   write_file(ICON_PATH, ICON_PNG, ICON_PNG_END - ICON_PNG);
@@ -801,6 +812,10 @@ int main(void) {
     banner("A session is running. Try again when it finishes.", "PlayHours");
     return 1;
   }
+  adopt("/data/playhours.log", LOGFILE);
+  adopt("/data/playhours.log.old", LOGFILE ".old");
+  adopt("/data/playhours.tile", TILE_MARK);
+  adopt("/data/playhours.busy", MARK);
   sceUserServiceInitialize(0);
   sceLncUtilInitialize();
   kernel_set_ucred_authid(getpid(), 0x4801000000000013ULL);

@@ -1,5 +1,6 @@
 <!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>PlayHours by TMGHD272</title><link rel=icon href=/icon.png><style>
+html{color-scheme:dark;scrollbar-gutter:stable}html:has(dialog[open]){overflow:hidden}dialog>.body,pre{overscroll-behavior:contain}
 :root{--bg:#0f1115;--panel:#171a21;--field:#0f1115;--line:#282d38;--text:#e8eaef;--mut:#8b93a3;--acc:#3b76f6}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
 header{position:sticky;top:0;z-index:2;background:var(--panel);border-bottom:1px solid var(--line)}
@@ -45,7 +46,7 @@ summary{cursor:pointer;color:var(--mut)}pre{height:200px;overflow:auto;margin:10
 <div class=field><label for=fmt>Format</label><select id=fmt><option value=h>Hours</option><option value=hm>Hours and minutes</option><option value=m>Minutes</option></select></div>
 <div class="field pair"><div id=boxh><label for=hh>Hours</label><input id=hh type=number min=0 max=1000 step=any></div>
 <div id=boxm><label for=mm>Minutes</label><input id=mm type=number min=0 step=1></div></div>
-<div class=quick id=quick></div><div class=sumbox><span>New total</span><b id=new></b></div><div class=err id=err></div></div>
+<div class=quick id=quick></div><div class=sumbox><span>New total</span><b id=new></b></div><div class=hint id=tip style="margin-top:12px">Before another run, sign out and back in, then relaunch the game so the pending time applies.</div><div class=err id=err></div></div>
 <div class=foot><button id=no>Cancel</button><button id=go class=primary>Add time</button></div></dialog>
 
 <dialog id=warn><div class=head><h2>A game is running</h2></div><div class=body>The running game will be closed. Unsaved progress may be lost.</div>
@@ -80,14 +81,14 @@ if(h<0||m<0||(f=="hm"&&(m>59||!Number.isInteger(h))))return 0;const s=Math.round
 function total(){const s=secs(),t=pick.secs+pick.pending;$("new").textContent=dur(t+s);$("err").textContent=""}
 function fill(s){const f=$("fmt").value,m=Math.round(s/60);$("hh").value=f=="hm"?Math.floor(m/60):+(s/3600).toFixed(2);$("mm").value=f=="hm"?m%60:m;total()}
 function fields(){const f=$("fmt").value;$("boxh").hidden=f=="m";$("boxm").hidden=f=="h";$("hh").step=f=="hm"?1:"any"}
-function open_(x){pick=x;$("title").textContent=x.name;$("now").textContent="Current total: "+dur(x.secs+x.pending);img($("art"),x.id);fields();fill(3600);show($("add"))}
+function open_(x){pick=x;$("title").textContent=x.name;$("now").textContent="Current total: "+dur(x.secs+x.pending);img($("art"),x.id);$("tip").classList.toggle("pend",x.pending>0);fields();fill(3600);show($("add"))}
 for(const n of[1,10,50,100,200]){const b=E("button","",n+" h");b.onclick=()=>fill(n*3600);$("quick").append(b)}
 let shown=3600;$("fmt").onfocus=()=>shown=secs()||3600;$("fmt").onchange=()=>{put("ph3_fmt",$("fmt").value);fields();fill(shown);shown=secs()||shown};
 async function load(){try{list=await(await fetch("/games?user="+$("user").value)).json();draw()}catch(e){}}
 async function users(){try{const u=await(await fetch("/users")).json();u.sort((a,b)=>b.secs-a.secs);
 $("user").replaceChildren(...u.map(x=>new Option(x.name+(x.active?" (active)":""),x.id)));
 const a=u.find(x=>x.active&&x.secs>0)||u[0];if(a)$("user").value=a.id}catch(e){}load()}
-async function logs(){try{const t=await(await fetch("/log")).text(),e=$("log");if(e.textContent!=t){e.textContent=t;e.scrollTop=e.scrollHeight}}catch(x){}}
+async function logs(){try{const t=await(await fetch("/log")).text(),e=$("log");if(e.textContent!=t){const end=e.scrollHeight-e.scrollTop-e.clientHeight<30;e.textContent=t;if(end)e.scrollTop=e.scrollHeight}}catch(x){}}
 function progress(){if(!$("prog").open)show($("prog"));logs()}
 function view(busy,step,text){$("s").textContent=text;$("ptitle").textContent=busy?"Adding play time":"Activity";$("steps").hidden=!busy;$("note").hidden=!busy;
 [...$("steps").children].forEach((e,i)=>e.className=i<step?"on":"")}
@@ -102,8 +103,8 @@ $("go").onclick=async()=>{const s=secs();if(!s){$("err").textContent="Enter a du
 $("add").close();job="id="+pick.id+"&secs="+s+"&hold="+$("hold").value+"&user="+$("user").value+"&manual="+$("mode").value+"&self="+$("start").value;
 let r="0";try{r=await(await fetch("/running")).text()}catch(e){}if(r=="1")show($("warn"));else run(0)};
 $("back").onclick=()=>$("warn").close();$("yes").onclick=()=>{$("warn").close();run(1)};
-$("activity").onclick=progress;$("hide").onclick=()=>$("prog").close();$("prog").onclose=()=>fail="";
-$("copy").onclick=()=>{$("det").open=true;const r=document.createRange();r.selectNodeContents($("log"));const n=getSelection();n.removeAllRanges();n.addRange(r);document.execCommand("copy");$("copy").textContent="Copied";setTimeout(()=>$("copy").textContent="Copy log",2000)};
+$("det").ontoggle=()=>{$("log").scrollTop=$("log").scrollHeight};$("activity").onclick=progress;$("hide").onclick=()=>$("prog").close();$("prog").onclose=()=>fail="";
+$("copy").onclick=()=>{$("det").open=true;const r=document.createRange();r.selectNodeContents($("log"));const n=getSelection();n.removeAllRanges();n.addRange(r);document.execCommand("copy");n.removeAllRanges();$("copy").textContent="Copied";setTimeout(()=>$("copy").textContent="Copy log",2000)};
 $("quit").onclick=async()=>{$("set").close();try{view(false,0,await(await fetch("/quit",{method:"POST"})).text())}catch(e){}progress()};
 $("reset").onclick=()=>{for(const k of["hold","mode","start","delay","wait"]){const e=$(k);e.selectedIndex=Math.max(0,[...e.options].findIndex(o=>o.defaultSelected));put(key(k),e.value)}};
 async function drift(){try{const d=+(await(await fetch("/time")).text())-Math.floor(Date.now()/1000),a=Math.abs(d);
