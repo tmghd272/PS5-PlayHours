@@ -76,6 +76,8 @@ static size_t loglen;
 #define LOGFILE DATA_DIR "/playhours.log"
 #define KLOGFILE DATA_DIR "/klog.log"   /* kernel log and PlayHours lines, merged, for each run */
 static volatile int capturing;
+static volatile int game_shown;  /* the system has removed the splash screen of the game */
+static char splash[40];
 
 static void append(const char* path, const char* p, size_t n) {
   int f = open(path, O_WRONLY | O_CREAT | O_APPEND, 0666);
@@ -119,6 +121,14 @@ static void* read_klog(void* arg) {
       struct timespec m;
       clock_gettime(CLOCK_MONOTONIC, &m);
       int sl = snprintf(stamp, sizeof stamp, "[%8lld.%03ld] klog: ", (long long)m.tv_sec, m.tv_nsec / 1000000);
+      static char text[512];
+      static size_t used;
+      for (ssize_t i = 0; i < n; i++) {
+        if (buf[i] != '\n') { if (used < sizeof text - 1) text[used++] = buf[i]; continue; }
+        text[used] = 0;
+        used = 0;
+        if (splash[0] && strstr(text, "Unloaded") && strstr(text, splash)) game_shown = 1;
+      }
       for (char *p = buf, *end = buf + n; p < end;) {
         char* nl = memchr(p, '\n', end - p);
         size_t part = (nl ? nl + 1 : end) - p;
@@ -411,6 +421,7 @@ static void* run(void* arg) {
   struct timespec start, m;
   clock_gettime(CLOCK_MONOTONIC, &start);
   if (!set_clock(&past)) { say("System time could not be changed"); goto done; }
+  notify("PlayHours: clock changed");
   for (i = 0; i < job_wait; i++) sleep(1);
   log_clocks("shifted");
 
@@ -420,6 +431,8 @@ static void* run(void* arg) {
     stage = 2; say("Start the game from the Home screen");
   } else {
     stage = 2; say("Launching game");
+    game_shown = 0;
+    snprintf(splash, sizeof splash, "SplashScreen.%s", job_id);
     ctx.user_id = job_user;
     rc = job_self == 2 ? sceLncUtilLaunchApp(job_id, argv, &ctx) : sceSystemServiceLaunchApp(job_id, argv, &ctx);
     logline("launch returned %#x", rc);
@@ -429,6 +442,11 @@ static void* run(void* arg) {
   if (app <= 0) { say("The game did not start"); goto done; }
 
   logline("game is running, app id %#x", app);
+  /* The app id exists before the game is up. Count the session from when its splash screen goes. */
+  if (job_self != 1) {
+    for (i = 0; i < 150 && !game_shown && sceSystemServiceGetAppIdOfRunningBigApp() == app; i++) usleep(100000);
+    logline(game_shown ? "game has finished launching" : "launch end not seen in the kernel log, continuing");
+  }
   log_clocks("in game");
   stage = 3; say("Session in progress. Do not close the game.");
   for (i = 0; i < job_hold; i++) {
@@ -441,6 +459,7 @@ static void* run(void* arg) {
   for (i = 0; i < 3 && !restore_clock(); i++) sleep(1);
   if (shifted) { say("System time was not restored. Set the date and time in Settings before closing the game."); goto out; }
   log_clocks("restored");
+  notify("PlayHours: clock restored");
   /* The clock change freezes SceJSCd; the system kills it about 31 s later (CE-108262-9)
      and starts a new one. Close the game only after that. */
   say("Waiting for the system error (CE-108262-9). Do not close the game.");
@@ -472,8 +491,9 @@ static void* run(void* arg) {
     logline("close returned %#x", rc);
     if (rc) { say("The game could not be closed. Close it manually."); goto done; }
   }
-  for (i = 0; i < 30 && after <= before && added <= 0; i++) {
-    sleep(1);
+  say("Checking play time");
+  for (i = 0; i < 16 && after <= before && added <= 0; i++) {
+    usleep(500000);
     after = played(job_user, job_id);
     added = on_console(job_user, job_id) - local;
   }
@@ -517,7 +537,7 @@ static void* job(void* arg) {
 
   run(arg);
 
-  sleep(3);  /* catch errors that show up just after */
+  sleep(1);  /* catch errors that show up just after */
   int na = list_procs(after, 512);
   log_missing("ended", before, nb, after, na);
   log_missing("started", after, na, before, nb);
@@ -745,7 +765,8 @@ static int handle(int fd) {
     if (busy) reply(fd, "text/plain", "A session is already running");
     else if (shifted) reply(fd, "text/plain", "System time was not restored. Sync the time in Settings first.");
     else if (!installed(id)) reply(fd, "text/plain", "This game is not installed");
-    else if (hours < 60 || hours > 3600000) reply(fd, "text/plain", "Enter a duration between 1 minute and 1,000 hours");
+    else if (hours < 60) reply(fd, "text/plain", "Enter at least 1 minute");
+    else if (hours >= time(NULL)) reply(fd, "text/plain", "That goes back further than the clock can");
     else if (!stop && sceSystemServiceGetAppIdOfRunningBigApp() > 0) reply(fd, "text/plain", "Close the running game first");
     else if (user != active_user()) reply(fd, "text/plain", "Switch to this user on the console first");
     else if (played(user, id) < 0) reply(fd, "text/plain", "Game not found");

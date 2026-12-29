@@ -45,10 +45,10 @@ $c=New-Object Net.Sockets.TcpClient("0.0.0.0",9021); $s=$c.GetStream(); $s.Write
 | Setting | Default |
 | --- | --- |
 | Game launch | Automatic |
-| Delay before launch | 2 seconds |
+| Delay before launch | 5 seconds |
 | Game close | Automatic |
-| Delay before closing | 15 seconds |
-| Session length | 15 seconds |
+| Delay before closing | 5 seconds |
+| Session length | 10 seconds |
 
 ---
 

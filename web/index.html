@@ -29,7 +29,7 @@ dialog>.body{overflow:auto;min-height:0}.game>div:last-child{min-width:0}.game .
 .game{display:flex;gap:14px;align-items:center;margin-bottom:18px}.game .art{width:64px;border-radius:6px;overflow:hidden;flex:none}
 label,.cap{display:block;color:var(--mut);font-size:12.5px;margin:0 0 4px}.field{margin-bottom:14px}.field>select,.field>input{width:100%}
 .pair{display:flex;gap:10px}.pair>div{flex:1;min-width:0}.pair input{width:100%}
-.quick{display:flex;gap:6px;margin-bottom:16px}.quick button{flex:1;padding:0}
+.quick{display:flex;gap:6px;margin-bottom:16px}.quick button{flex:1;padding:0;font-size:13px;white-space:nowrap}
 .sumbox{display:flex;justify-content:space-between;background:var(--field);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
 .sumbox span{color:var(--mut)}.err{color:#f07a7a;min-height:20px;margin-top:8px}
 #steps{display:flex;gap:4px;margin:14px 0}#steps i{flex:1;height:4px;border-radius:2px;background:var(--line)}#steps i.on{background:var(--acc)}
@@ -44,7 +44,7 @@ summary{cursor:pointer;color:var(--mut)}pre{height:200px;overflow:auto;margin:10
 <dialog id=add><div class=head><h2>Add play time</h2></div><div class=body>
 <div class=game><div class=art><img id=art alt=""></div><div><div class=name id=title></div><div class=line id=now></div></div></div>
 <div class=field><label for=fmt>Format</label><select id=fmt><option value=h>Hours</option><option value=hm>Hours and minutes</option><option value=m>Minutes</option></select></div>
-<div class="field pair"><div id=boxh><label for=hh>Hours</label><input id=hh type=number min=0 max=1000 step=any></div>
+<div class="field pair"><div id=boxh><label for=hh>Hours</label><input id=hh type=number min=0 step=any></div>
 <div id=boxm><label for=mm>Minutes</label><input id=mm type=number min=0 step=1></div></div>
 <div class=quick id=quick></div><div class=sumbox><span>New total</span><b id=new></b></div><div class=hint id=tip style="margin-top:12px">Before another run, sign out and back in, then relaunch the game so the pending time applies.</div><div class=err id=err></div></div>
 <div class=foot><button id=no>Cancel</button><button id=go class=primary>Add time</button></div></dialog>
@@ -54,10 +54,10 @@ summary{cursor:pointer;color:var(--mut)}pre{height:200px;overflow:auto;margin:10
 
 <dialog id=set><div class=head><h2>Settings</h2></div><div class=body>
 <div class=field><label for=start>Game launch</label><select id=start><option value=0>Automatic</option><option value=2>Automatic (launcher service)</option><option value=1>Manual</option></select></div>
-<div class=field><label for=wait>Delay before launch</label><select id=wait><option value=2 selected>2 seconds</option><option value=10>10 seconds</option><option value=30>30 seconds</option></select></div>
+<div class=field><label for=wait>Delay before launch</label><select id=wait><option value=2>2 seconds</option><option value=5 selected>5 seconds</option><option value=10>10 seconds</option><option value=15>15 seconds</option><option value=20>20 seconds</option><option value=30>30 seconds</option></select></div>
 <div class=field><label for=mode>Game close</label><select id=mode><option value=0>Automatic</option><option value=2>Automatic (force close)</option><option value=1>Manual</option></select></div>
-<div class=field><label for=delay>Delay before closing</label><select id=delay><option value=5>5 seconds</option><option value=15 selected>15 seconds</option><option value=30>30 seconds</option><option value=60>60 seconds</option><option value=120>2 minutes</option></select></div>
-<div class=field><label for=hold>Session length</label><select id=hold><option value=5>5 seconds</option><option value=10>10 seconds</option><option value=15 selected>15 seconds</option><option value=30>30 seconds</option></select></div>
+<div class=field><label for=delay>Delay before closing</label><select id=delay><option value=5 selected>5 seconds</option><option value=15>15 seconds</option><option value=30>30 seconds</option><option value=60>60 seconds</option><option value=120>2 minutes</option></select></div>
+<div class=field><label for=hold>Session length</label><select id=hold><option value=5>5 seconds</option><option value=10 selected>10 seconds</option><option value=15>15 seconds</option><option value=30>30 seconds</option></select></div>
 <div class=field><div class=cap>Console time</div><div class=hint id=drift></div><button id=ntp style="width:100%;margin-top:6px">Sync from internet</button><button id=sync style="width:100%;margin-top:6px">Sync with this device</button></div></div>
 <div class=foot><button id=quit style="margin-right:auto">Stop PlayHours</button><button id=reset>Reset defaults</button><button id=ok class=primary>Done</button></div></dialog>
 
@@ -77,13 +77,16 @@ i.alt="";i.loading="lazy";img(i,x.id);art.append(i);l.append(E("span","",dur(x.s
 m.append(E("div","name",x.name),l);if(x.pending)m.append(E("div","pend",dur(x.pending)+" pending"));c.append(art,m);c.onclick=()=>open_(x);return c}));
 $("none").hidden=v.length>0;$("sum").textContent=list.length+(list.length==1?" game · ":" games · ")+dur(list.reduce((n,x)=>n+t(x),0))+" total"}
 function secs(){const f=$("fmt").value,h=f=="m"?0:+$("hh").value,m=f=="h"?0:+$("mm").value;
-if(h<0||m<0||(f=="hm"&&(m>59||!Number.isInteger(h))))return 0;const s=Math.round(h*3600+m*60);return s>=60&&s<=3600000?s:0}
+if(h<0||m<0||(f=="hm"&&(m>59||!Number.isInteger(h))))return 0;const s=Math.round(h*3600+m*60);return s>=60&&Number.isSafeInteger(s)?s:0}
 function total(){const s=secs(),t=pick.secs+pick.pending;$("new").textContent=dur(t+s);$("err").textContent=""}
 function fill(s){const f=$("fmt").value,m=Math.round(s/60);$("hh").value=f=="hm"?Math.floor(m/60):+(s/3600).toFixed(2);$("mm").value=f=="hm"?m%60:m;total()}
-function fields(){const f=$("fmt").value;$("boxh").hidden=f=="m";$("boxm").hidden=f=="h";$("hh").step=f=="hm"?1:"any"}
-function open_(x){pick=x;$("title").textContent=x.name;$("now").textContent="Current total: "+dur(x.secs+x.pending);img($("art"),x.id);$("tip").classList.toggle("pend",x.pending>0);fields();fill(3600);show($("add"))}
-for(const n of[1,10,50,100,200]){const b=E("button","",n+" h");b.onclick=()=>fill(n*3600);$("quick").append(b)}
-let shown=3600;$("fmt").onfocus=()=>shown=secs()||3600;$("fmt").onchange=()=>{put("ph3_fmt",$("fmt").value);fields();fill(shown);shown=secs()||shown};
+const raw=()=>{const f=$("fmt").value;return Math.max(0,Math.round((f=="m"?0:+$("hh").value)*3600+(f=="h"?0:+$("mm").value)*60))||0};
+const QUICK={h:["1h","10h","50h","100h","200h"],m:["1m","5m","15m","30m","60m"],hm:["1h","10h","100h","15m","30m"]};
+function fields(){const f=$("fmt").value;$("boxh").hidden=f=="m";$("boxm").hidden=f=="h";$("hh").step=f=="hm"?1:"any";
+const add=QUICK[f].map(t=>{const b=E("button","","+"+parseInt(t)+" "+t.slice(-1));b.onclick=()=>fill(raw()+parseInt(t)*(t.endsWith("h")?3600:60));return b});
+const c=E("button","","Clear");c.onclick=()=>fill(0);$("quick").replaceChildren(...add,c)}
+function open_(x){pick=x;$("title").textContent=x.name;$("now").textContent="Current total: "+dur(x.secs+x.pending);img($("art"),x.id);$("tip").classList.toggle("pend",x.pending>0);fields();fill(0);show($("add"))}
+let shown=0;$("fmt").onfocus=()=>shown=raw();$("fmt").onchange=()=>{put("ph3_fmt",$("fmt").value);fields();fill(shown)};
 async function load(){try{list=await(await fetch("/games?user="+$("user").value)).json();draw()}catch(e){}}
 async function users(){try{const u=await(await fetch("/users")).json();u.sort((a,b)=>b.secs-a.secs);
 $("user").replaceChildren(...u.map(x=>new Option(x.name+(x.active?" (active)":""),x.id)));
@@ -99,7 +102,7 @@ fail="";if(r=="Starting"){wasBusy=true;view(true,1,"Starting");progress()}else{f
 const key=k=>(k=="sort"||k=="fmt"?"ph3_":"ph5_")+k;for(const k of["sort","hold","mode","start","fmt","delay","wait"]){const v=get(key(k));if(v)$(k).value=v;if(k!="fmt")$(k).onchange=()=>{put(key(k),$(k).value);draw()}}
 $("find").oninput=draw;$("user").onchange=load;$("hh").oninput=$("mm").oninput=total;
 $("gear").onclick=()=>show($("set"));$("ok").onclick=()=>$("set").close();$("no").onclick=()=>$("add").close();
-$("go").onclick=async()=>{const s=secs();if(!s){$("err").textContent="Enter a duration between 1 minute and 1,000 hours.";return}
+$("go").onclick=async()=>{const s=secs();if(!s){$("err").textContent="Enter at least 1 minute.";return}
 $("add").close();job="id="+pick.id+"&secs="+s+"&hold="+$("hold").value+"&user="+$("user").value+"&manual="+$("mode").value+"&self="+$("start").value;
 let r="0";try{r=await(await fetch("/running")).text()}catch(e){}if(r=="1")show($("warn"));else run(0)};
 $("back").onclick=()=>$("warn").close();$("yes").onclick=()=>{$("warn").close();run(1)};
