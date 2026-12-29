@@ -52,6 +52,20 @@ $c=New-Object Net.Sockets.TcpClient("0.0.0.0",9021); $s=$c.GetStream(); $s.Write
 
 ---
 
+## Manual mode
+
+If added time does not count, use **Manual** at the top of the web page. You start and close the game yourself.
+
+1. Open the web page on a phone or PC, not the console's browser.
+2. Press **Manual**, enter the hours and press **Rewind clock**.
+3. Start the game.
+4. While the game is running, press **Restore clock**. The clock is set to the time of the phone or PC.
+5. Close the game.
+
+Do not reload the page between **Rewind clock** and **Restore clock**.
+
+---
+
 ## Building
 
 Needs [ps5-payload-dev/sdk](https://github.com/ps5-payload-dev/sdk) and npm (used to fetch the SQLite source).
