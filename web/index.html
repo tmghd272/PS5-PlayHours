@@ -36,7 +36,7 @@ label,.cap{display:block;color:var(--mut);font-size:12.5px;margin:0 0 4px}.field
 summary{cursor:pointer;color:var(--mut)}pre{height:200px;overflow:auto;margin:10px 0 0;padding:10px;background:var(--field);border:1px solid var(--line);border-radius:6px;font-size:11px;white-space:pre-wrap}
 @media(max-width:560px){.wrap{padding:0 14px}#user,#sort{flex:1}}
 </style>
-<header><div class="wrap bar"><h1>PlayHours</h1><button id=activity>Activity</button><button id=gear>Settings</button></div></header>
+<header><div class="wrap bar"><h1>PlayHours</h1><button id=manual>Manual</button><button id=activity>Activity</button><button id=gear>Settings</button></div></header>
 <main class=wrap><div class=tools><input id=find type=search placeholder="Search library" aria-label="Search library">
 <select id=user aria-label="User"></select><select id=sort aria-label="Sort by"><option value=time>Most played</option><option value=name>Name</option></select></div>
 <div id=sum></div><div id=lib></div><div id=none hidden>No games found.</div></main>
@@ -48,6 +48,12 @@ summary{cursor:pointer;color:var(--mut)}pre{height:200px;overflow:auto;margin:10
 <div id=boxm><label for=mm>Minutes</label><input id=mm type=number min=0 step=1></div></div>
 <div class=quick id=quick></div><div class=sumbox><span>New total</span><b id=new></b></div><div class=hint id=tip style="margin-top:12px">Before another run, sign out and back in, then relaunch the game so the pending time applies.</div><div class=err id=err></div></div>
 <div class=foot><button id=no>Cancel</button><button id=go class=primary>Add time</button></div></dialog>
+
+<dialog id=man><div class=head><h2>Manual</h2></div><div class=body>
+<div class=field><label for=mh>Hours</label><input id=mh type=number min=0 step=any></div>
+<div class=hint>1. Rewind clock. 2. Start the game. 3. Restore clock while the game is running. 4. Close the game.</div>
+<div class=err id=mmsg></div></div>
+<div class=foot><button id=mx style="margin-right:auto">Close</button><button id=mrew class=primary>Rewind clock</button><button id=mres>Restore clock</button></div></dialog>
 
 <dialog id=warn><div class=head><h2>A game is running</h2></div><div class=body>The running game will be closed. Unsaved progress may be lost.</div>
 <div class=foot><button id=back>Cancel</button><button id=yes class=primary>Close and continue</button></div></dialog>
@@ -95,7 +101,8 @@ async function logs(){try{const t=await(await fetch("/log")).text(),e=$("log");i
 function progress(){if(!$("prog").open)show($("prog"));logs()}
 function view(busy,step,text){$("s").textContent=text;$("ptitle").textContent=busy?"Adding play time":"Activity";$("steps").hidden=!busy;$("note").hidden=!busy;
 [...$("steps").children].forEach((e,i)=>e.className=i<step?"on":"")}
-async function poll(){try{const[b,n,...t]=(await(await fetch("/status")).text()).split("|"),busy=b=="1";view(busy,+n,!busy&&fail||t.join("|"));
+let held=false;
+async function poll(){if(held){setTimeout(poll,1000);return}try{const[b,n,...t]=(await(await fetch("/status")).text()).split("|"),busy=b=="1";view(busy,+n,!busy&&fail||t.join("|"));
 if(busy&&!wasBusy)progress();if(!busy&&wasBusy)load();wasBusy=busy;if($("prog").open)logs()}catch(e){view(false,0,"Not connected to the console")}setTimeout(poll,1000)}
 async function run(close){try{const r=await(await fetch("/run?"+job+"&close="+close+"&delay="+$("delay").value+"&wait="+$("wait").value,{method:"POST"})).text();
 fail="";if(r=="Starting"){wasBusy=true;view(true,1,"Starting");progress()}else{fail=r;view(false,0,r);progress()}}catch(e){view(false,0,"Not connected to the console");progress()}}
@@ -115,5 +122,11 @@ $("drift").textContent=a<60?"Matches this device":dur(a)+(d<0?" behind":" ahead 
 $("sync").onclick=async()=>{try{const r=await(await fetch("/sync?ts="+Math.round(Date.now()/1000),{method:"POST"})).text();await drift();if(r!="ok")$("drift").textContent=r}catch(e){$("drift").textContent="Not connected to the console"}};
 $("ntp").onclick=async()=>{$("drift").textContent="Contacting time server...";try{const r=await(await fetch("/ntp",{method:"POST"})).text();await drift();if(r!="ok")$("drift").textContent=r}catch(e){$("drift").textContent="Not connected to the console"}};
 $("gear").addEventListener("click",drift);
+const setClock=async ts=>(await fetch("/sync?ts="+ts,{method:"POST"})).text(),now=()=>Math.floor(Date.now()/1000),say_=t=>$("mmsg").textContent=t,note=m=>fetch("/note?m="+m,{method:"POST"}).catch(()=>{});
+$("manual").onclick=()=>show($("man"));$("mx").onclick=()=>$("man").close();
+$("mrew").onclick=async()=>{const s=Math.round(+$("mh").value*3600);if(/PlayStation/.test(navigator.userAgent))return say_("Use a phone or PC, not the console's browser.");
+if(!(s>=60))return say_("Enter the hours to add.");held=true;try{const r=await setClock(now()-s);if(r=="ok"){note(1);say_("Clock rewound. Start the game, then press Restore clock.")}else{held=false;say_(r)}}catch(e){say_("No reply from the console. Press Restore clock.")}};
+$("mres").onclick=async()=>{if(/PlayStation/.test(navigator.userAgent))return say_("Use a phone or PC, not the console's browser.");
+try{const r=await setClock(now());if(r=="ok"){held=false;note(2);say_("Clock restored. Close the game.")}else say_(r)}catch(e){say_("No reply from the console. Try again.")}};
 users();poll();
 </script>

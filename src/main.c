@@ -758,6 +758,12 @@ static int handle(int fd) {
       logline("time synced from internet");
       reply(fd, "text/plain", "ok");
     }
+  } else if (!strncmp(req, "POST /note?m=1 ", 15)) {
+    notify("PlayHours: clock changed. Start the game.");
+    reply(fd, "text/plain", "ok");
+  } else if (!strncmp(req, "POST /note?m=2 ", 15)) {
+    notify("PlayHours: clock restored. Close the game.");
+    reply(fd, "text/plain", "ok");
   } else if (!strncmp(req, "GET /running ", 13)) {
     reply(fd, "text/plain", sceSystemServiceGetAppIdOfRunningBigApp() > 0 ? "1" : "0");
   } else if (sscanf(req, "POST /run?id=%9[A-Z0-9]&secs=%ld&hold=%ld&user=%u&manual=%d&self=%d&close=%d&delay=%ld&wait=%ld ", id, &hours, &hold, &user, &manual, &self, &stop, &delay, &wait) == 9) {
